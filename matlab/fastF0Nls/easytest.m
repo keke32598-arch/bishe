@@ -1,67 +1,64 @@
-% 测试不同信噪比下多频信号的基频估计
+% 测试不同信噪比下多频信号的基频估计 - 精度增强版
 clear all;
 close all;
 
 % 1. 设置基本参数
-samplingFreq = 44100; % 采样率（Hz）
-signalDuration = 0.1; % 信号持续时间（秒）- 缩短以加快计算
-N = samplingFreq; % 信号长度（样本数）
-trueF0 = 220; % 真实基频（Hz）
-trueF0CyclesPerSample = trueF0 / samplingFreq; % 真实基频（周期/样本）
-amplitude = 0.8; % 基频振幅
-harmonicAmplitudes = [0.5, 0.3]; % 谐波振幅（二次谐波和三次谐波）
+samplingFreq = 44100; 
+signalDuration = 0.2; % 增加信号持续时间以获得更多采样点
+N = round(samplingFreq * signalDuration); % 确保 N 与时长匹配
+trueF0 = 220; 
+trueF0CyclesPerSample = trueF0 / samplingFreq; 
+amplitude = 0.8; 
+harmonicAmplitudes = [0.5, 0.3]; 
 
-% 2. 设置不同的信噪比水平（dB）
-snrLevels = [5, 15, 25]; % 低、中、高信噪比
-nTests = 10; % 每个信噪比测试次数
+% 2. 设置信噪比
+snrLevels = [-5, 5, 10]; 
+nTests = 10; 
 
-% 3. 设置 fastF0Nls 参数
-L = 15; % 最大谐波次数
-pitchBounds = [80/samplingFreq, 400/samplingFreq]; % 基频范围（周期/样本）
-f0Res = 0.1/samplingFreq; % 细化容差（周期/样本）
+% 3. 增强精度的参数设置
+L = 15; 
+pitchBounds = [80/samplingFreq, 400/samplingFreq]; 
+% 优化点 1: 将细化容差从 0.1/Fs 降低到 0.001/Fs，提高数值精度
+f0Res = 0.001/samplingFreq; 
+% 优化点 2: 显式设置更大的 FFT 长度 F（默认是 5*N*L），增加初始网格密度
+F_large = 10 * N * L; 
 
 % 4. 存储结果
-estimatedF0s = zeros(length(snrLevels), nTests); % 存储估计的基频
-errors = zeros(length(snrLevels), nTests); % 存储估计误差
+estimatedF0s = zeros(length(snrLevels), nTests); 
+errors = zeros(length(snrLevels), nTests); 
 
 % 5. 生成时间索引
-n = 0:N-1; % 时间索引
-t = n / samplingFreq; % 时间轴（秒）
+n = (0:N-1)'; 
+t = n / samplingFreq; 
 
 % 6. 主测试循环
 for i = 1:length(snrLevels)
     snr = snrLevels(i);
-    fprintf('测试信噪比: %d dB...\n', snr);
+    fprintf('正在使用高精度配置测试信噪比: %d dB...\n', snr);
     
-    % 生成多频信号（无噪声）
-    signal = amplitude * sin(2*pi*trueF0*t);
-    signal = signal + harmonicAmplitudes(1) * sin(2*pi*2*trueF0*t);
-    signal = signal + harmonicAmplitudes(2) * sin(2*pi*3*trueF0*t);
-    signal = signal(:); % 转换为列向量
+    signal = amplitude * sin(2*pi*trueF0*t) + ...
+             harmonicAmplitudes(1) * sin(2*pi*2*trueF0*t) + ...
+             harmonicAmplitudes(2) * sin(2*pi*3*trueF0*t);
     
-    % 计算信号功率
     signalPower = mean(signal.^2);
-    
-    % 根据信噪比计算噪声功率
     noisePower = signalPower / (10^(snr/10));
-    noiseStd = sqrt(noisePower); % 噪声标准差
+    noiseStd = sqrt(noisePower); 
     
     for j = 1:nTests
-        % 生成噪声
         noise = noiseStd * randn(N, 1);
-        x = signal + noise; % 带噪声的信号
+        x = signal + noise; 
         
-        % 创建 fastF0Nls 实例并估计基频
-        f0Estimator = fastF0Nls(N, L, pitchBounds);
+        % 优化点 3: 构造函数中传入 F_large 以获得更细的初始网格
+        f0Estimator = fastF0Nls(N, L, pitchBounds, false, F_large);
+        
+        % 执行估计
         estimatedF0CyclesPerSample = f0Estimator.estimate(x, f0Res);
-        estimatedF0 = estimatedF0CyclesPerSample * samplingFreq; % 转换为 Hz
+        estimatedF0 = estimatedF0CyclesPerSample * samplingFreq; 
         
-        % 存储结果
         estimatedF0s(i, j) = estimatedF0;
         errors(i, j) = abs(estimatedF0 - trueF0);
     end
 end
-
 % 7. 计算统计结果
 meanErrors = mean(errors, 2); % 每个信噪比的平均误差
 stdErrors = std(errors, 0, 2); % 每个信噪比的误差标准差

@@ -1,0 +1,857 @@
+
+<!DOCTYPE html
+  PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html><head>
+      <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+   <!--
+This HTML was auto-generated from MATLAB code.
+To make changes, update the MATLAB code and republish this document.
+      --><title>fastF0Nls</title><meta name="generator" content="MATLAB 9.0"><link rel="schema.DC" href="http://purl.org/dc/elements/1.1/"><meta name="DC.date" content="2026-04-02"><meta name="DC.source" content="fastF0Nls.m"><style type="text/css">
+html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,sub,sup,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
+
+html { min-height:100%; margin-bottom:1px; }
+html body { height:100%; margin:0px; font-family:Arial, Helvetica, sans-serif; font-size:10px; color:#000; line-height:140%; background:#fff none; overflow-y:scroll; }
+html body td { vertical-align:top; text-align:left; }
+
+h1 { padding:0px; margin:0px 0px 25px; font-family:Arial, Helvetica, sans-serif; font-size:1.5em; color:#d55000; line-height:100%; font-weight:normal; }
+h2 { padding:0px; margin:0px 0px 8px; font-family:Arial, Helvetica, sans-serif; font-size:1.2em; color:#000; font-weight:bold; line-height:140%; border-bottom:1px solid #d6d4d4; display:block; }
+h3 { padding:0px; margin:0px 0px 5px; font-family:Arial, Helvetica, sans-serif; font-size:1.1em; color:#000; font-weight:bold; line-height:140%; }
+
+a { color:#005fce; text-decoration:none; }
+a:hover { color:#005fce; text-decoration:underline; }
+a:visited { color:#004aa0; text-decoration:none; }
+
+p { padding:0px; margin:0px 0px 20px; }
+img { padding:0px; margin:0px 0px 20px; border:none; }
+p img, pre img, tt img, li img, h1 img, h2 img { margin-bottom:0px; } 
+
+ul { padding:0px; margin:0px 0px 20px 23px; list-style:square; }
+ul li { padding:0px; margin:0px 0px 7px 0px; }
+ul li ul { padding:5px 0px 0px; margin:0px 0px 7px 23px; }
+ul li ol li { list-style:decimal; }
+ol { padding:0px; margin:0px 0px 20px 0px; list-style:decimal; }
+ol li { padding:0px; margin:0px 0px 7px 23px; list-style-type:decimal; }
+ol li ol { padding:5px 0px 0px; margin:0px 0px 7px 0px; }
+ol li ol li { list-style-type:lower-alpha; }
+ol li ul { padding-top:7px; }
+ol li ul li { list-style:square; }
+
+.content { font-size:1.2em; line-height:140%; padding: 20px; }
+
+pre, code { font-size:12px; }
+tt { font-size: 1.2em; }
+pre { margin:0px 0px 20px; }
+pre.codeinput { padding:10px; border:1px solid #d3d3d3; background:#f7f7f7; }
+pre.codeoutput { padding:10px 11px; margin:0px 0px 20px; color:#4c4c4c; }
+pre.error { color:red; }
+
+@media print { pre.codeinput, pre.codeoutput { word-wrap:break-word; width:100%; } }
+
+span.keyword { color:#0000FF }
+span.comment { color:#228B22 }
+span.string { color:#A020F0 }
+span.untermstring { color:#B20000 }
+span.syscmd { color:#B28C00 }
+
+.footer { width:auto; padding:10px 0px; margin:25px 0px 0px; border-top:1px dotted #878787; font-size:0.8em; line-height:140%; font-style:italic; color:#878787; text-align:left; float:none; }
+.footer p { margin:0px; }
+.footer a { color:#878787; }
+.footer a:hover { color:#878787; text-decoration:underline; }
+.footer a:visited { color:#878787; }
+
+table th { padding:7px 5px; text-align:left; vertical-align:middle; border: 1px solid #d6d4d4; font-weight:bold; }
+table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px solid #d6d4d4; }
+
+
+
+
+
+  </style></head><body><div class="content"><pre class="codeinput"><span class="keyword">classdef</span> fastF0Nls &lt; handle
+<span class="comment">%</span>
+<span class="comment">% Computes an estimate of the fundamental frequency from a real-valued</span>
+<span class="comment">% signal segment.</span>
+<span class="comment">%</span>
+<span class="comment">% The signal segment is modelled as</span>
+<span class="comment">%  data(n) = a_0 + sum_i [ a_i cos(i 2 \pi f_0 n) - b_i sin(i 2 \pi f_0 n)] + e(n)</span>
+<span class="comment">%</span>
+<span class="comment">% where the sum is over L harmonic components. The scalar a_0 is the</span>
+<span class="comment">% DC-value. By default this is not included in the model.</span>
+<span class="comment">%</span>
+<span class="comment">% Constructor input:</span>
+<span class="comment">%</span>
+<span class="comment">%    N: Signal length (integer, scalar)</span>
+<span class="comment">%</span>
+<span class="comment">%    L: maximum model number of harmonics (i.e., order) that is expected</span>
+<span class="comment">%    (positive integer, scalar)</span>
+<span class="comment">%</span>
+<span class="comment">%    pitchBounds: Lower and upper bounds on the fundamental frequency in</span>
+<span class="comment">%           cycles/sample. The lower bound should not be set lower than</span>
+<span class="comment">%           1/N and the upper bound can at most be 0.5 (i.e., the nyquist</span>
+<span class="comment">%           frequency). The bounds are specified as a 1x2 vector, e.g.,</span>
+<span class="comment">%           [80/samplingFreq 400/samplingFreq].</span>
+<span class="comment">%</span>
+<span class="comment">%    DC: Optional (default false).</span>
+<span class="comment">%          If true, includes a_0 (i.e., a DC-term) in the model</span>
+<span class="comment">%</span>
+<span class="comment">%    F: Optional (default 5*N*L)</span>
+<span class="comment">%           FFT length (integer, scalar). Grid resolution is approximately</span>
+<span class="comment">%           samplingFreq/F Hz. Do not change this unless you know what</span>
+<span class="comment">%           you are doing. If you need a finer resolution of the pitch</span>
+<span class="comment">%           estimate, please set the tolerance of the 'estimate' method</span>
+<span class="comment">%           (see below).</span>
+<span class="comment">%</span>
+<span class="comment">%    epsilon: regularization (default 0.0)</span>
+<span class="comment">%           Adds epsilon*N to the diagonal of the linear</span>
+<span class="comment">%           system. Set this to, e.g., 1e-4 if your lowest candidate</span>
+<span class="comment">%           fundamental frequency is smaller than 1 cycle/segment.</span>
+<span class="comment">%</span>
+<span class="comment">% returns a fastF0Nls handle.</span>
+<span class="comment">%</span>
+<span class="comment">% Methods:</span>
+<span class="comment">%</span>
+<span class="comment">%   fastF0Nls.estimate(x, tolerance):</span>
+<span class="comment">%          Computes estimates of fundamental frequency and model order.</span>
+<span class="comment">%</span>
+<span class="comment">%       Input:</span>
+<span class="comment">%</span>
+<span class="comment">%           x: signal (vector, length N)</span>
+<span class="comment">%           tolerance: (Optional, default is 1/F). Refinement</span>
+<span class="comment">%               tolerance in cycles/sample.</span>
+<span class="comment">%</span>
+<span class="comment">%       Output:</span>
+<span class="comment">%</span>
+<span class="comment">%           f0: (optional) estimated fundamental frequency in</span>
+<span class="comment">%               cycles/sample.</span>
+<span class="comment">%</span>
+<span class="comment">%           l: (optional) estimated number of harmonics/model order</span>
+<span class="comment">%</span>
+<span class="comment">%           alpha: (optional) estimated linear parameters organised as</span>
+<span class="comment">%               [a_0 a_1 ... a_l b_1 ... b_l]</span>
+<span class="comment">%</span>
+<span class="comment">%</span>
+<span class="comment">%   fastF0Nls.computeCostFunctions(x): Computes all the cost functions for</span>
+<span class="comment">%   every candidate model order and fundamental frequency.</span>
+<span class="comment">%</span>
+<span class="comment">%     Input:</span>
+<span class="comment">%</span>
+<span class="comment">%           x: signal (vector, length N)</span>
+<span class="comment">%</span>
+<span class="comment">%     Output:</span>
+<span class="comment">%</span>
+<span class="comment">%           costFunctionMatrix: a matrix with the objective, size</span>
+<span class="comment">%               (nPitches x L). NaN indicates that the objective</span>
+<span class="comment">%               has not been evaluated due to the given pitch_bounds or</span>
+<span class="comment">%               because it is only necessary to evalute</span>
+<span class="comment">%               f \in [pitchBounds(1), min(pitchBounds(2), 0.5/l)] for the</span>
+<span class="comment">%               model orders l = 1,...,L.</span>
+<span class="comment">%</span>
+<span class="comment">%           fullPitchGrid: (optional) values for the frequency grid</span>
+<span class="comment">%               (real, size nPitches x 1)</span>
+<span class="comment">%</span>
+<span class="comment">% Based on the papers:</span>
+<span class="comment">%</span>
+<span class="comment">%      Fast fundamental frequency estimation: Making a statistically</span>
+<span class="comment">%      efficient estimator computationally efficient. Nielsen, Jesper Kj&#24537;r;</span>
+<span class="comment">%      Jensen, Tobias Lindstr&#37238;m; Jensen, Jesper Rindom; Christensen,</span>
+<span class="comment">%      Mads Gr&#24537;sb&#37238;ll; Jensen, S&#37238;ren Holdt. In: Signal Processing, 135,</span>
+<span class="comment">%      2017, pp. 188-197.</span>
+<span class="comment">%</span>
+<span class="comment">%      and</span>
+<span class="comment">%</span>
+<span class="comment">%      Bayesian Model Comparison With the g-Prior. Nielsen, Jesper Kj&#24537;r;</span>
+<span class="comment">%      Christensen, Mads Gr&#24537;sb&#37238;ll; Cemgil, Ali Taylan; Jensen, S&#37238;ren</span>
+<span class="comment">%      Holdt. In: IEEE Transactions on Signal Processing, 62 (1), 2014,</span>
+<span class="comment">%      pp. 225-238.</span>
+<span class="comment">%</span>
+<span class="comment">% Example (analyse speech):</span>
+<span class="comment">%</span>
+<span class="comment">% % load the mono speech signal</span>
+<span class="comment">% [speechSignal, samplingFreq] = audioread('roy.wav');</span>
+<span class="comment">% nData = length(speechSignal);</span>
+<span class="comment">%</span>
+<span class="comment">% % set up</span>
+<span class="comment">% segmentTime = 0.025; % seconds</span>
+<span class="comment">% segmentLength = round(segmentTime*samplingFreq); % samples</span>
+<span class="comment">% nSegments = floor(nData/segmentLength);</span>
+<span class="comment">% f0Bounds = [80, 400]/samplingFreq; % cycles/sample</span>
+<span class="comment">% f0Res = 0.1/samplingFreq; % cycles/sample</span>
+<span class="comment">% maxNoHarmonics = 15;</span>
+<span class="comment">% f0Estimator = fastF0Nls(segmentLength, maxNoHarmonics, f0Bounds);</span>
+<span class="comment">%</span>
+<span class="comment">% % do the analysis</span>
+<span class="comment">% idx = 1:segmentLength;</span>
+<span class="comment">% f0Estimates = nan(1,nSegments); % cycles/sample</span>
+<span class="comment">% for ii = 1:nSegments</span>
+<span class="comment">%     speechSegment = speechSignal(idx);</span>
+<span class="comment">%     f0Estimates(ii) = f0Estimator.estimate(speechSegment, f0Res);</span>
+<span class="comment">%     idx = idx + segmentLength;</span>
+<span class="comment">% end</span>
+<span class="comment">%</span>
+<span class="comment">% Authors:</span>
+<span class="comment">%      Jesper Kj&#24537;r Nielsen</span>
+<span class="comment">%      Tobias Lindstr&#37238;m Jensen</span>
+<span class="comment">%</span>
+<span class="comment">% This file was obtained from https://github.com/jkjaer/fastF0Nls. Please</span>
+<span class="comment">% visit this page for more information on, e.g., licensing.</span>
+<span class="comment">%</span>
+
+    <span class="comment">% Can only be set in the constructor</span>
+    <span class="keyword">properties</span> (SetAccess=immutable)
+        N
+        L
+        F
+        pitchBoundsOuter = [0.0 0.5] <span class="comment">% The outer bounds that are acceptable</span>
+
+        <span class="comment">% default values</span>
+        epsilon = 0.0
+        dcIsIncluded = false
+        epsilon_ref = 0.0
+
+        <span class="comment">% Precomputed quantities</span>
+        crossCorrelationVectors
+        Gamma1
+        Gamma2
+        fftShiftVector
+    <span class="keyword">end</span>
+
+    <span class="keyword">properties</span> (SetAccess=private)
+        pitchBounds  <span class="comment">% The current active bounds</span>
+        fullPitchGrid
+        validFftIndices
+        defaultRefinementTol
+        refinementTol
+        gPriorParam = 3
+        logPitchPdfs <span class="comment">% the pitch pdf (column) for every candidate model order</span>
+        logModelPmf <span class="comment">% an (L+1)x1 vector</span>
+        dataPowerRegParam = 5e-3; <span class="comment">% discourage pitch detection for low power frames</span>
+        <span class="comment">% computed point estimates</span>
+        estPitch <span class="comment">% cycles/sample</span>
+        estOrder
+    <span class="keyword">end</span>
+
+    <span class="keyword">methods</span>
+
+        <span class="keyword">function</span> obj = fastF0Nls(N, L, pitchBounds, varargin)
+
+            <span class="comment">% validate input</span>
+            <span class="keyword">if</span> length(varargin) &gt;= 1
+                <span class="keyword">if</span> islogical(varargin{1})
+                    obj.dcIsIncluded = varargin{1};
+                <span class="keyword">else</span>
+                    error(<span class="string">'Argument 4 is not of type logical (true/false)'</span>)
+                <span class="keyword">end</span>
+            <span class="keyword">end</span>
+            <span class="keyword">if</span> length(varargin) &gt;= 2
+                <span class="keyword">if</span> isscalar(varargin{2})
+                    obj.F = varargin{2};
+                <span class="keyword">else</span>
+                    error(<span class="string">'Argument 5 is not a scalar'</span>)
+                <span class="keyword">end</span>
+            <span class="keyword">else</span>
+                obj.F = 5*N*L;
+            <span class="keyword">end</span>
+            obj.defaultRefinementTol = 1/obj.F;
+
+            <span class="keyword">if</span> length(varargin) &gt;= 3
+                <span class="keyword">if</span> isscalar(varargin{3})
+                    obj.epsilon = varargin{3};
+                <span class="keyword">else</span>
+                    error(<span class="string">'Argument 6 is not a scalar'</span>)
+                <span class="keyword">end</span>
+            <span class="keyword">end</span>
+
+            <span class="keyword">if</span> length(varargin) &gt; 4
+                error(<span class="string">'Too many input arguments'</span>)
+            <span class="keyword">end</span>
+
+            <span class="keyword">if</span> ~isscalar(N)
+                error(<span class="string">'Input argument N is not a scalar'</span>)
+            <span class="keyword">else</span>
+                obj.N = N;
+            <span class="keyword">end</span>
+            <span class="keyword">if</span> ~isscalar(L)
+                error(<span class="string">'Input argument L is not a scalar'</span>)
+            <span class="keyword">else</span>
+                obj.L = L;
+            <span class="keyword">end</span>
+
+            <span class="comment">% check the pitch bounds</span>
+            <span class="keyword">if</span> ~ (isvector(pitchBounds) &amp;&amp; length(pitchBounds) == 2)
+                error([<span class="string">'Input argument pitchBound must be a 2-'</span> <span class="keyword">...</span>
+                       <span class="string">'vector.'</span>]);
+            <span class="keyword">elseif</span> pitchBounds(1) &lt; obj.pitchBoundsOuter(1) || <span class="keyword">...</span>
+                pitchBounds(2) &gt; obj.pitchBoundsOuter(2)
+
+                error([<span class="string">'Input argument pitchBounds must be within the '</span> <span class="keyword">...</span>
+                       <span class="string">'bounds specified in the constructor (at '</span> <span class="keyword">...</span>
+                       <span class="string">'least [0.0 0.5]).'</span>]);
+            <span class="keyword">elseif</span> pitchBounds(2) &lt;= pitchBounds(1)
+                error([<span class="string">'The upper pitch bound must be bigger than the'</span>, <span class="keyword">...</span>
+                    <span class="string">' bigger than the lower pitch bound.'</span>]);
+            <span class="keyword">elseif</span> pitchBounds(1)*L &gt;= obj.pitchBoundsOuter(2)
+                error([<span class="string">'The lower pitch bound or the maximum model'</span>, <span class="keyword">...</span>
+                    <span class="string">' order is too big. Their product must be smaller'</span>, <span class="keyword">...</span>
+                    <span class="string">' than 1/2.'</span>]);
+            <span class="keyword">else</span>
+                obj.pitchBounds = pitchBounds;
+            <span class="keyword">end</span>
+
+            <span class="keyword">if</span> pitchBounds(1) &lt; 1/N &amp;&amp; obj.epsilon == 0.0
+                warning([<span class="string">'The lower pitch bound is set lower than one '</span><span class="keyword">...</span>
+                    <span class="string">' period/segment. Inaccurate results might be '</span><span class="keyword">...</span>
+                    <span class="string">'produced - especially if you do not set the'</span><span class="keyword">...</span>
+                    <span class="string">' regularisation parameter.'</span>]);
+            <span class="keyword">end</span>
+
+            <span class="comment">% Init</span>
+            F = obj.F;
+            minFftIndex = ceil(F*pitchBounds(1));
+            maxFftIndex = floor(F*pitchBounds(2));
+            obj.validFftIndices = (minFftIndex:maxFftIndex)';
+            obj.fullPitchGrid = obj.validFftIndices/F;
+            nPitches = length(obj.fullPitchGrid);
+
+            <span class="comment">% cross-correlation vectors</span>
+            obj.crossCorrelationVectors = <span class="keyword">...</span>
+                [N*ones(1, nPitches)/2 + N*obj.epsilon;<span class="keyword">...</span>
+                sin(pi*(1:2*L)'*obj.fullPitchGrid'*N)./<span class="keyword">...</span>
+                (2*sin(pi*(1:2*L)'*obj.fullPitchGrid'))];
+
+            obj.fftShiftVector = <span class="keyword">...</span>
+                exp(1i*2*pi*(0:ceil(F/2)-1)'*(N-1)/(2*F));
+
+            <span class="comment">% Compute Gamma for the T+H and T-H systems</span>
+            [obj.Gamma1, obj.Gamma2] = computeGamma(L, F, pitchBounds, <span class="keyword">...</span>
+                obj.crossCorrelationVectors, nPitches, <span class="keyword">...</span>
+                obj.validFftIndices, <span class="keyword">...</span>
+                obj.dcIsIncluded);
+        <span class="keyword">end</span>
+
+        <span class="keyword">function</span> varargout = computeCostFunctions(obj, x)
+            <span class="comment">% Compute and returns the cost functions for l=1,...,L</span>
+
+            <span class="comment">% validate input</span>
+            <span class="keyword">if</span> ~isvector(x) &amp;&amp; length(x) == obj.N
+                error([<span class="string">'First argument x must be vector of '</span> <span class="keyword">...</span>
+                               <span class="string">'length N='</span>, num2str(obj.N)]);
+            <span class="keyword">end</span>
+            x = reshape(x, obj.N, 1); <span class="comment">% make sure its a column</span>
+                                      <span class="comment">% vector</span>
+
+
+            varargout{1} = computeAllCostFunctions(x, obj.L, <span class="keyword">...</span>
+            	obj.fullPitchGrid, obj.fftShiftVector, <span class="keyword">...</span>
+                obj.crossCorrelationVectors, obj.Gamma1, obj.Gamma2, <span class="keyword">...</span>
+                obj.dcIsIncluded);
+
+            <span class="keyword">if</span> nargout == 2
+                varargout{2} = obj.fullPitchGrid;
+            <span class="keyword">end</span>
+
+        <span class="keyword">end</span>
+
+        <span class="keyword">function</span> varargout = estimate(obj, x, varargin)
+            <span class="comment">% Estimate fundamental frequency and order of the signal x</span>
+
+            <span class="comment">% validate input</span>
+            <span class="keyword">if</span> ~isvector(x) &amp;&amp; length(x) == obj.N
+                error([<span class="string">'First argument x must be vector of '</span> <span class="keyword">...</span>
+                               <span class="string">'length N='</span>, num2str(obj.N)]);
+            <span class="keyword">elseif</span> any(isnan(x))
+                error([<span class="string">'There is at least one NaN in the data vector.'</span>]);
+            <span class="keyword">end</span>
+            x = reshape(x, obj.N, 1); <span class="comment">% make sure its a column</span>
+                                      <span class="comment">% vector</span>
+
+            <span class="keyword">if</span> length(varargin) == 1
+                <span class="keyword">if</span> isscalar(varargin{1})
+                    obj.refinementTol = varargin{1};
+                <span class="keyword">else</span>
+                    error(<span class="string">'Argument 2 is not a scalar'</span>)
+                <span class="keyword">end</span>
+            <span class="keyword">else</span>
+                obj.refinementTol = obj.defaultRefinementTol;
+            <span class="keyword">end</span>
+            <span class="comment">% if the data consists of all zeros then return zero model</span>
+            <span class="comment">% order</span>
+            <span class="keyword">if</span> x'*x &lt; 1e-14
+                estimatedPitch = nan;
+                estimatedOrder = 0;
+            <span class="keyword">else</span>
+                <span class="comment">% Step 1: compute the priors on the pitch and the model</span>
+                <span class="comment">% order for the current frame</span>
+                pitchLogPrior = -log(diff(obj.pitchBounds));
+                logModelPrior = log(1/(obj.L+1));
+
+                <span class="comment">% Step 2: compute the profile log-likelihood function</span>
+                <span class="comment">% over only the fundamental frequency (the linear</span>
+                <span class="comment">% parameters, noise variance and g have been integrated</span>
+                <span class="comment">% out)</span>
+                costs = obj.computeCostFunctions(x);
+                cod = costs*(1/(x'*x+obj.dataPowerRegParam));
+                [~, pitchLogLikelihood] = <span class="keyword">...</span>
+                    computePitchLogLikelihood(cod, obj.N, obj.gPriorParam);
+
+                <span class="comment">% Step 3: compute the posteriors on the pitch and the model</span>
+                <span class="comment">% order for the current frame</span>
+                scaledPitchLogPosterior = <span class="keyword">...</span>
+                    pitchLogLikelihood + pitchLogPrior;
+                logMarginalLikelihood = computeLogMarginalLikelihood(<span class="keyword">...</span>
+                    scaledPitchLogPosterior, obj.fullPitchGrid);
+                <span class="comment">% normalise the pitch pdf</span>
+                obj.logPitchPdfs = scaledPitchLogPosterior-<span class="keyword">...</span>
+                    logMarginalLikelihood'*<span class="keyword">...</span>
+                    ones(1,size(scaledPitchLogPosterior,2));
+                <span class="comment">% compute the posterior model probabilities</span>
+                logMarginalLikelihood = [0, logMarginalLikelihood]; <span class="comment">% add the null model</span>
+                postModelPmf = computePostModelPmf(<span class="keyword">...</span>
+                    logMarginalLikelihood, logModelPrior);
+                obj.logModelPmf = log(postModelPmf);
+
+                <span class="comment">% step 4: compute point estimates of the model parameters</span>
+                [~, estimatedOrderIdx] = max(postModelPmf);
+                estimatedOrder = estimatedOrderIdx-1;
+
+                <span class="comment">% Refine the pitch estimate if estimated model order &gt; 0</span>
+                <span class="comment">% and the tolerance is set to a smaller tolerance than what</span>
+                <span class="comment">% is provided by the grid. Otherwise return the coarse</span>
+                <span class="comment">% estimate.</span>
+                <span class="keyword">if</span> estimatedOrder &gt; 0
+                    [~, pitchIndex] = <span class="keyword">...</span>
+                        max(scaledPitchLogPosterior(estimatedOrder, :));
+                    coarsePitchEstimate = obj.fullPitchGrid(pitchIndex(1));
+                    <span class="keyword">if</span> obj.refinementTol &lt; obj.defaultRefinementTol
+                        pitchLimits = <span class="keyword">...</span>
+                            coarsePitchEstimate+[-1/obj.F, 1/obj.F];
+                        costFunction = @(f0) -objFunction(f0, x, <span class="keyword">...</span>
+                            estimatedOrder, obj.dcIsIncluded, <span class="keyword">...</span>
+                            obj.epsilon_ref);
+                        [f0l, f0u] = goldenSectionSearch(costFunction, <span class="keyword">...</span>
+                            pitchLimits(1), pitchLimits(2), <span class="keyword">...</span>
+                            obj.refinementTol);
+                        estimatedPitch = (f0l+f0u)/2;
+                    <span class="keyword">else</span>
+                        estimatedPitch = coarsePitchEstimate;
+                    <span class="keyword">end</span>
+                <span class="keyword">else</span>
+                    estimatedPitch = nan;
+                <span class="keyword">end</span>
+            <span class="keyword">end</span>
+            <span class="comment">% store the computed estimates</span>
+            obj.estPitch = estimatedPitch;
+            obj.estOrder = estimatedOrder;
+
+            <span class="keyword">if</span> nargout &gt;= 1
+                varargout{1} = estimatedPitch;
+            <span class="keyword">end</span>
+            <span class="keyword">if</span> nargout &gt;= 2
+                varargout{2} = estimatedOrder;
+            <span class="keyword">end</span>
+            <span class="keyword">if</span> nargout &gt;= 3
+                [~, alpha] = objFunction(estimatedPitch, x, <span class="keyword">...</span>
+                    estimatedOrder, obj.dcIsIncluded);
+                varargout{3} = alpha;
+            <span class="keyword">end</span>
+
+        <span class="keyword">end</span>
+    <span class="keyword">end</span>
+<span class="keyword">end</span>
+</pre><pre class="codeoutput error">&#36755;&#20837;&#21442;&#25968;&#30340;&#25968;&#30446;&#19981;&#36275;&#12290;
+
+&#20986;&#38169; fastF0Nls (line 183)
+                obj.F = 5*N*L;
+</pre><p class="footer"><br><a href="http://www.mathworks.com/products/matlab/">Published with MATLAB&reg; R2016a</a><br></p></div><!--
+##### SOURCE BEGIN #####
+classdef fastF0Nls < handle
+%
+% Computes an estimate of the fundamental frequency from a real-valued
+% signal segment.
+%
+% The signal segment is modelled as
+%  data(n) = a_0 + sum_i [ a_i cos(i 2 \pi f_0 n) - b_i sin(i 2 \pi f_0 n)] + e(n)
+% 
+% where the sum is over L harmonic components. The scalar a_0 is the 
+% DC-value. By default this is not included in the model.
+%     
+% Constructor input:
+%
+%    N: Signal length (integer, scalar)    
+%    
+%    L: maximum model number of harmonics (i.e., order) that is expected
+%    (positive integer, scalar)
+%
+%    pitchBounds: Lower and upper bounds on the fundamental frequency in
+%           cycles/sample. The lower bound should not be set lower than
+%           1/N and the upper bound can at most be 0.5 (i.e., the nyquist 
+%           frequency). The bounds are specified as a 1x2 vector, e.g., 
+%           [80/samplingFreq 400/samplingFreq].
+%
+%    DC: Optional (default false).
+%          If true, includes a_0 (i.e., a DC-term) in the model
+%
+%    F: Optional (default 5*N*L)
+%           FFT length (integer, scalar). Grid resolution is approximately
+%           samplingFreq/F Hz. Do not change this unless you know what 
+%           you are doing. If you need a finer resolution of the pitch
+%           estimate, please set the tolerance of the 'estimate' method 
+%           (see below).
+%    
+%    epsilon: regularization (default 0.0)
+%           Adds epsilon*N to the diagonal of the linear
+%           system. Set this to, e.g., 1e-4 if your lowest candidate 
+%           fundamental frequency is smaller than 1 cycle/segment.
+%    
+% returns a fastF0Nls handle.
+%
+% Methods:
+%
+%   fastF0Nls.estimate(x, tolerance): 
+%          Computes estimates of fundamental frequency and model order.
+%       
+%       Input:
+%    
+%           x: signal (vector, length N)    
+%           tolerance: (Optional, default is 1/F). Refinement 
+%               tolerance in cycles/sample.
+%
+%       Output:
+%          
+%           f0: (optional) estimated fundamental frequency in
+%               cycles/sample.
+%        
+%           l: (optional) estimated number of harmonics/model order
+% 
+%           alpha: (optional) estimated linear parameters organised as
+%               [a_0 a_1 ... a_l b_1 ... b_l]
+%    
+%
+%   fastF0Nls.computeCostFunctions(x): Computes all the cost functions for
+%   every candidate model order and fundamental frequency.
+%
+%     Input: 
+%    
+%           x: signal (vector, length N)    
+%
+%     Output:
+%
+%           costFunctionMatrix: a matrix with the objective, size
+%               (nPitches x L). NaN indicates that the objective
+%               has not been evaluated due to the given pitch_bounds or 
+%               because it is only necessary to evalute 
+%               f \in [pitchBounds(1), min(pitchBounds(2), 0.5/l)] for the
+%               model orders l = 1,...,L.
+%
+%           fullPitchGrid: (optional) values for the frequency grid 
+%               (real, size nPitches x 1)
+%
+% Based on the papers:
+%
+%      Fast fundamental frequency estimation: Making a statistically 
+%      efficient estimator computationally efficient. Nielsen, Jesper Kj忙r;
+%      Jensen, Tobias Lindstr酶m; Jensen, Jesper Rindom; Christensen, 
+%      Mads Gr忙sb酶ll; Jensen, S酶ren Holdt. In: Signal Processing, 135, 
+%      2017, pp. 188-197.
+%
+%      and
+%
+%      Bayesian Model Comparison With the g-Prior. Nielsen, Jesper Kj忙r; 
+%      Christensen, Mads Gr忙sb酶ll; Cemgil, Ali Taylan; Jensen, S酶ren 
+%      Holdt. In: IEEE Transactions on Signal Processing, 62 (1), 2014, 
+%      pp. 225-238.
+%
+% Example (analyse speech):
+%
+% % load the mono speech signal
+% [speechSignal, samplingFreq] = audioread('roy.wav');
+% nData = length(speechSignal);
+%
+% % set up
+% segmentTime = 0.025; % seconds
+% segmentLength = round(segmentTime*samplingFreq); % samples
+% nSegments = floor(nData/segmentLength);
+% f0Bounds = [80, 400]/samplingFreq; % cycles/sample
+% f0Res = 0.1/samplingFreq; % cycles/sample
+% maxNoHarmonics = 15;
+% f0Estimator = fastF0Nls(segmentLength, maxNoHarmonics, f0Bounds);
+%
+% % do the analysis
+% idx = 1:segmentLength;
+% f0Estimates = nan(1,nSegments); % cycles/sample
+% for ii = 1:nSegments
+%     speechSegment = speechSignal(idx);
+%     f0Estimates(ii) = f0Estimator.estimate(speechSegment, f0Res);
+%     idx = idx + segmentLength;
+% end
+%
+% Authors:  
+%      Jesper Kj忙r Nielsen
+%      Tobias Lindstr酶m Jensen
+% 
+% This file was obtained from https://github.com/jkjaer/fastF0Nls. Please
+% visit this page for more information on, e.g., licensing.
+%
+    
+    % Can only be set in the constructor
+    properties (SetAccess=immutable) 
+        N
+        L
+        F
+        pitchBoundsOuter = [0.0 0.5] % The outer bounds that are acceptable
+        
+        % default values
+        epsilon = 0.0
+        dcIsIncluded = false
+        epsilon_ref = 0.0
+        
+        % Precomputed quantities
+        crossCorrelationVectors
+        Gamma1
+        Gamma2
+        fftShiftVector
+    end
+
+    properties (SetAccess=private)
+        pitchBounds  % The current active bounds 
+        fullPitchGrid
+        validFftIndices
+        defaultRefinementTol
+        refinementTol
+        gPriorParam = 3
+        logPitchPdfs % the pitch pdf (column) for every candidate model order
+        logModelPmf % an (L+1)x1 vector
+        dataPowerRegParam = 5e-3; % discourage pitch detection for low power frames
+        % computed point estimates
+        estPitch % cycles/sample
+        estOrder
+    end
+
+    methods
+        
+        function obj = fastF0Nls(N, L, pitchBounds, varargin)
+
+            % validate input 
+            if length(varargin) >= 1
+                if islogical(varargin{1})
+                    obj.dcIsIncluded = varargin{1};
+                else
+                    error('Argument 4 is not of type logical (true/false)')
+                end
+            end
+            if length(varargin) >= 2
+                if isscalar(varargin{2})
+                    obj.F = varargin{2};
+                else
+                    error('Argument 5 is not a scalar')
+                end
+            else
+                obj.F = 5*N*L;
+            end
+            obj.defaultRefinementTol = 1/obj.F;
+            
+            if length(varargin) >= 3
+                if isscalar(varargin{3})
+                    obj.epsilon = varargin{3};
+                else
+                    error('Argument 6 is not a scalar')
+                end
+            end
+            
+            if length(varargin) > 4
+                error('Too many input arguments')
+            end
+            
+            if ~isscalar(N)
+                error('Input argument N is not a scalar')
+            else
+                obj.N = N;
+            end
+            if ~isscalar(L)
+                error('Input argument L is not a scalar')
+            else
+                obj.L = L;
+            end
+            
+            % check the pitch bounds
+            if ~ (isvector(pitchBounds) && length(pitchBounds) == 2) 
+                error(['Input argument pitchBound must be a 2-' ...
+                       'vector.']);
+            elseif pitchBounds(1) < obj.pitchBoundsOuter(1) || ...
+                pitchBounds(2) > obj.pitchBoundsOuter(2)
+                
+                error(['Input argument pitchBounds must be within the ' ...
+                       'bounds specified in the constructor (at ' ...
+                       'least [0.0 0.5]).']);
+            elseif pitchBounds(2) <= pitchBounds(1)
+                error(['The upper pitch bound must be bigger than the', ...
+                    ' bigger than the lower pitch bound.']);
+            elseif pitchBounds(1)*L >= obj.pitchBoundsOuter(2)
+                error(['The lower pitch bound or the maximum model', ...
+                    ' order is too big. Their product must be smaller', ...
+                    ' than 1/2.']);
+            else
+                obj.pitchBounds = pitchBounds;
+            end
+            
+            if pitchBounds(1) < 1/N && obj.epsilon == 0.0
+                warning(['The lower pitch bound is set lower than one '...
+                    ' period/segment. Inaccurate results might be '...
+                    'produced - especially if you do not set the'...
+                    ' regularisation parameter.']);
+            end
+
+            % Init
+            F = obj.F;
+            minFftIndex = ceil(F*pitchBounds(1));
+            maxFftIndex = floor(F*pitchBounds(2));
+            obj.validFftIndices = (minFftIndex:maxFftIndex)';
+            obj.fullPitchGrid = obj.validFftIndices/F;
+            nPitches = length(obj.fullPitchGrid);
+            
+            % cross-correlation vectors
+            obj.crossCorrelationVectors = ...
+                [N*ones(1, nPitches)/2 + N*obj.epsilon;...
+                sin(pi*(1:2*L)'*obj.fullPitchGrid'*N)./...
+                (2*sin(pi*(1:2*L)'*obj.fullPitchGrid'))];
+
+            obj.fftShiftVector = ...
+                exp(1i*2*pi*(0:ceil(F/2)-1)'*(N-1)/(2*F));
+
+            % Compute Gamma for the T+H and T-H systems
+            [obj.Gamma1, obj.Gamma2] = computeGamma(L, F, pitchBounds, ...
+                obj.crossCorrelationVectors, nPitches, ...
+                obj.validFftIndices, ...
+                obj.dcIsIncluded);
+        end
+        
+        function varargout = computeCostFunctions(obj, x)
+            % Compute and returns the cost functions for l=1,...,L
+
+            % validate input 
+            if ~isvector(x) && length(x) == obj.N
+                error(['First argument x must be vector of ' ...
+                               'length N=', num2str(obj.N)]);
+            end
+            x = reshape(x, obj.N, 1); % make sure its a column
+                                      % vector
+
+                
+            varargout{1} = computeAllCostFunctions(x, obj.L, ...
+            	obj.fullPitchGrid, obj.fftShiftVector, ...
+                obj.crossCorrelationVectors, obj.Gamma1, obj.Gamma2, ...
+                obj.dcIsIncluded);
+            
+            if nargout == 2
+                varargout{2} = obj.fullPitchGrid;
+            end
+            
+        end
+        
+        function varargout = estimate(obj, x, varargin)
+            % Estimate fundamental frequency and order of the signal x
+                
+            % validate input 
+            if ~isvector(x) && length(x) == obj.N
+                error(['First argument x must be vector of ' ...
+                               'length N=', num2str(obj.N)]);
+            elseif any(isnan(x))
+                error(['There is at least one NaN in the data vector.']);
+            end
+            x = reshape(x, obj.N, 1); % make sure its a column
+                                      % vector
+            
+            if length(varargin) == 1
+                if isscalar(varargin{1})
+                    obj.refinementTol = varargin{1};
+                else
+                    error('Argument 2 is not a scalar')
+                end
+            else
+                obj.refinementTol = obj.defaultRefinementTol;
+            end
+            % if the data consists of all zeros then return zero model 
+            % order
+            if x'*x < 1e-14
+                estimatedPitch = nan;
+                estimatedOrder = 0;
+            else
+                % Step 1: compute the priors on the pitch and the model 
+                % order for the current frame
+                pitchLogPrior = -log(diff(obj.pitchBounds));
+                logModelPrior = log(1/(obj.L+1));
+                
+                % Step 2: compute the profile log-likelihood function 
+                % over only the fundamental frequency (the linear
+                % parameters, noise variance and g have been integrated
+                % out)
+                costs = obj.computeCostFunctions(x);
+                cod = costs*(1/(x'*x+obj.dataPowerRegParam));
+                [~, pitchLogLikelihood] = ...
+                    computePitchLogLikelihood(cod, obj.N, obj.gPriorParam);
+                
+                % Step 3: compute the posteriors on the pitch and the model 
+                % order for the current frame
+                scaledPitchLogPosterior = ...
+                    pitchLogLikelihood + pitchLogPrior;
+                logMarginalLikelihood = computeLogMarginalLikelihood(...
+                    scaledPitchLogPosterior, obj.fullPitchGrid);
+                % normalise the pitch pdf
+                obj.logPitchPdfs = scaledPitchLogPosterior-...
+                    logMarginalLikelihood'*...
+                    ones(1,size(scaledPitchLogPosterior,2));
+                % compute the posterior model probabilities
+                logMarginalLikelihood = [0, logMarginalLikelihood]; % add the null model
+                postModelPmf = computePostModelPmf(...
+                    logMarginalLikelihood, logModelPrior);
+                obj.logModelPmf = log(postModelPmf);
+
+                % step 4: compute point estimates of the model parameters
+                [~, estimatedOrderIdx] = max(postModelPmf);
+                estimatedOrder = estimatedOrderIdx-1;
+
+                % Refine the pitch estimate if estimated model order > 0
+                % and the tolerance is set to a smaller tolerance than what
+                % is provided by the grid. Otherwise return the coarse
+                % estimate.
+                if estimatedOrder > 0
+                    [~, pitchIndex] = ...
+                        max(scaledPitchLogPosterior(estimatedOrder, :));
+                    coarsePitchEstimate = obj.fullPitchGrid(pitchIndex(1));
+                    if obj.refinementTol < obj.defaultRefinementTol
+                        pitchLimits = ...
+                            coarsePitchEstimate+[-1/obj.F, 1/obj.F];
+                        costFunction = @(f0) -objFunction(f0, x, ...
+                            estimatedOrder, obj.dcIsIncluded, ...
+                            obj.epsilon_ref);
+                        [f0l, f0u] = goldenSectionSearch(costFunction, ...
+                            pitchLimits(1), pitchLimits(2), ...
+                            obj.refinementTol);
+                        estimatedPitch = (f0l+f0u)/2;
+                    else
+                        estimatedPitch = coarsePitchEstimate;
+                    end
+                else
+                    estimatedPitch = nan;
+                end
+            end
+            % store the computed estimates
+            obj.estPitch = estimatedPitch;
+            obj.estOrder = estimatedOrder;
+            
+            if nargout >= 1
+                varargout{1} = estimatedPitch;
+            end
+            if nargout >= 2
+                varargout{2} = estimatedOrder;
+            end
+            if nargout >= 3
+                [~, alpha] = objFunction(estimatedPitch, x, ...
+                    estimatedOrder, obj.dcIsIncluded);
+                varargout{3} = alpha;
+            end
+            
+        end
+    end
+end
+
+##### SOURCE END #####
+--></body></html>
